@@ -51,7 +51,7 @@ Equipo propio: C. y D. Leonesa S.A.D. "B" (la app es del Infantil B).
    `localStorage.getItem('ev_pendiente')` y armar la consulta con `setValue`. Luego volver a navegar la pestaña a rfcylf.
    Minuto `999` = el acta no da minuto → guardar `null`.
    El editor SQL de Supabase avisa de «tabla sin RLS» por el `with`: es falso positivo (la tabla ya tiene
-   RLS), elegir «Run without RLS». Hecho hasta ahora: jornadas 1 a 7 (actas 26150963–26151011). El resultado de cada partido sale de contar los goles de sus eventos
+   RLS), elegir «Run without RLS». Hecho hasta ahora: jornadas 1 a 10 (actas 26150963–26151032). El resultado de cada partido sale de contar los goles de sus eventos
    (la propia puerta cuenta para el rival), no hace falta leer la tabla de la jornada, cuyos marcadores se pintan con JavaScript.
    **Ojo con el prefijo del acta**: las líneas llevan solo los 2 últimos dígitos y el SQL pone `'261509' || fin`, que
    solo vale hasta el 26150999. Desde el 26151000 el prefijo es `'261510'` (el 26-10-2026 las de la J6 00-04 se
