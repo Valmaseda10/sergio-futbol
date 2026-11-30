@@ -1,11 +1,12 @@
 "use client";
 
 // Tabla "Resultados contra cada rival": para dos equipos comparados, qué resultado ha sacado cada
-// uno contra cada uno de los demás equipos de la liga (en casa "vs" o fuera "@"), con el total de
-// puntos y goles contra los rivales que han jugado los dos para comparar en igualdad.
+// uno contra cada uno de los demás equipos de la liga, separado por campo: cada equipo tiene una
+// columna "En casa" y otra "Fuera". Al pie, el total de puntos y goles contra los rivales con los
+// que han jugado los dos en ese campo, para comparar lo mismo con lo mismo.
 
 import { cn } from "@/lib/utils";
-import { nombreMostrado, ordinal, type FilaContraRival, type PartidoDeEquipo, type Resultado } from "@/lib/clasificacion";
+import { nombreMostrado, ordinal, type FilaContraRival, type PartidoDeEquipo, type PartidoPorJugar, type Resultado } from "@/lib/clasificacion";
 
 const COLOR: Record<Resultado, string> = {
   V: "bg-green-600 text-white",
@@ -15,13 +16,7 @@ const COLOR: Record<Resultado, string> = {
 
 const puntos = (r: Resultado) => (r === "V" ? 3 : r === "E" ? 1 : 0);
 
-function Resultados({
-  jugados,
-  pendientes,
-}: {
-  jugados: PartidoDeEquipo[];
-  pendientes: { id: string; jornada: number; local: boolean }[];
-}) {
+function Resultados({ jugados, pendientes }: { jugados: PartidoDeEquipo[]; pendientes: PartidoPorJugar[] }) {
   if (jugados.length === 0 && pendientes.length === 0) {
     return <span className="text-muted-foreground">—</span>;
   }
@@ -29,7 +24,6 @@ function Resultados({
     <span className="inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5">
       {jugados.map((p) => (
         <span key={p.id} className="inline-flex items-center gap-1" title={`J${p.jornada}`}>
-          <span className="text-[10px] text-muted-foreground">{p.local ? "vs" : "@"}</span>
           <span className="text-xs font-semibold tabular-nums">
             {p.gf}-{p.gc}
           </span>
@@ -45,12 +39,22 @@ function Resultados({
       ))}
       {pendientes.map((p) => (
         <span key={p.id} className="text-[11px] text-muted-foreground">
-          {p.local ? "vs" : "@"} J{p.jornada} pend.
+          J{p.jornada} pend.
         </span>
       ))}
     </span>
   );
 }
+
+const suma = (lista: PartidoDeEquipo[]) => ({
+  pj: lista.length,
+  pts: lista.reduce((s, p) => s + puntos(p.resultado), 0),
+  gf: lista.reduce((s, p) => s + p.gf, 0),
+  gc: lista.reduce((s, p) => s + p.gc, 0),
+});
+
+// Media de puntos de una lista de partidos (null si no hay ninguno jugado).
+const ppp = (l: PartidoDeEquipo[]) => (l.length === 0 ? null : l.reduce((s, p) => s + puntos(p.resultado), 0) / l.length);
 
 export function ResultadosContraRivales({
   filas,
@@ -61,73 +65,114 @@ export function ResultadosContraRivales({
   nombreA: string;
   nombreB: string;
 }) {
-  // Media de puntos por partido contra un rival, para marcar quién lo hizo mejor.
-  const ppp = (l: PartidoDeEquipo[]) => (l.length === 0 ? null : l.reduce((s, p) => s + puntos(p.resultado), 0) / l.length);
+  const campos = [
+    { clave: "casa", etiqueta: "En casa", local: true },
+    { clave: "fuera", etiqueta: "Fuera", local: false },
+  ] as const;
 
-  // Totales solo con los rivales que han jugado los dos: así se compara lo mismo con lo mismo.
-  const comparables = filas.filter((f) => f.deA.length > 0 && f.deB.length > 0);
-  const suma = (lista: PartidoDeEquipo[]) => ({
-    pj: lista.length,
-    pts: lista.reduce((s, p) => s + puntos(p.resultado), 0),
-    gf: lista.reduce((s, p) => s + p.gf, 0),
-    gc: lista.reduce((s, p) => s + p.gc, 0),
+  // Totales por campo, solo con los rivales en los que los dos han jugado en ese campo.
+  const totales = campos.map((c) => {
+    const comparables = filas.filter(
+      (f) => f.deA.some((p) => p.local === c.local) && f.deB.some((p) => p.local === c.local),
+    );
+    return {
+      n: comparables.length,
+      a: suma(comparables.flatMap((f) => f.deA.filter((p) => p.local === c.local))),
+      b: suma(comparables.flatMap((f) => f.deB.filter((p) => p.local === c.local))),
+    };
   });
-  const totA = suma(comparables.flatMap((f) => f.deA));
-  const totB = suma(comparables.flatMap((f) => f.deB));
+
+  const hayTotales = totales.some((t) => t.n > 0);
 
   return (
     <div>
-      <p className="mb-1 text-xs font-medium text-muted-foreground">Resultados contra cada rival</p>
+      <p className="mb-1 text-xs font-medium text-muted-foreground">Resultados contra cada rival, en casa y fuera</p>
       <div className="overflow-x-auto rounded-md border">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b bg-muted/50 text-xs text-muted-foreground">
-              <th className="p-1.5 text-left font-medium">Rival</th>
-              <th className="p-1.5 text-center font-medium">{nombreA}</th>
-              <th className="border-l p-1.5 text-center font-medium">{nombreB}</th>
+            <tr className="bg-muted/50 text-xs text-muted-foreground">
+              <th rowSpan={2} className="border-b p-1.5 text-left align-bottom font-medium">
+                Rival
+              </th>
+              <th colSpan={2} className="border-l p-1.5 text-center font-semibold text-foreground">
+                {nombreA}
+              </th>
+              <th colSpan={2} className="border-l p-1.5 text-center font-semibold text-foreground">
+                {nombreB}
+              </th>
+            </tr>
+            <tr className="border-b bg-muted/50 text-[11px] text-muted-foreground">
+              {[0, 1].flatMap((i) =>
+                campos.map((c, k) => (
+                  <th key={`${i}-${c.clave}`} className={cn("p-1 text-center font-medium", k === 0 && "border-l")}>
+                    {c.etiqueta}
+                  </th>
+                )),
+              )}
             </tr>
           </thead>
           <tbody>
-            {filas.map((f) => {
-              const a = ppp(f.deA);
-              const b = ppp(f.deB);
-              const mejorA = a != null && b != null && a > b;
-              const mejorB = a != null && b != null && b > a;
-              return (
-                <tr key={f.rival} className="border-b last:border-b-0">
-                  <td className="p-1.5">
-                    <span className="font-medium">{nombreMostrado(f.rival)}</span>
-                    <span className="ml-1 text-[11px] text-muted-foreground">({ordinal(f.posicion)})</span>
-                  </td>
-                  <td className={cn("p-1.5 text-center", mejorA && "bg-green-50 dark:bg-green-950/30")}>
-                    <Resultados jugados={f.deA} pendientes={f.pendA} />
-                  </td>
-                  <td className={cn("border-l p-1.5 text-center", mejorB && "bg-green-50 dark:bg-green-950/30")}>
-                    <Resultados jugados={f.deB} pendientes={f.pendB} />
-                  </td>
-                </tr>
-              );
-            })}
+            {filas.map((f) => (
+              <tr key={f.rival} className="border-b last:border-b-0">
+                <td className="p-1.5">
+                  <span className="font-medium">{nombreMostrado(f.rival)}</span>
+                  <span className="ml-1 text-[11px] text-muted-foreground">({ordinal(f.posicion)})</span>
+                </td>
+                {([f.deA, f.deB] as const).flatMap((jugadosEquipo, i) =>
+                  campos.map((c, k) => {
+                    const propios = jugadosEquipo.filter((p) => p.local === c.local);
+                    const otros = (i === 0 ? f.deB : f.deA).filter((p) => p.local === c.local);
+                    const pend = (i === 0 ? f.pendA : f.pendB).filter((p) => p.local === c.local);
+                    const mio = ppp(propios);
+                    const suyo = ppp(otros);
+                    const mejor = mio != null && suyo != null && mio > suyo;
+                    return (
+                      <td
+                        key={`${i}-${c.clave}`}
+                        className={cn(
+                          "p-1.5 text-center",
+                          k === 0 && "border-l",
+                          mejor && "bg-green-50 dark:bg-green-950/30",
+                        )}
+                      >
+                        <Resultados jugados={propios} pendientes={pend} />
+                      </td>
+                    );
+                  }),
+                )}
+              </tr>
+            ))}
           </tbody>
-          {comparables.length > 0 && (
+          {hayTotales && (
             <tfoot>
               <tr className="border-t-2 bg-muted/40 text-xs font-semibold">
-                <td className="p-1.5">Total contra los {comparables.length} que han jugado los dos</td>
-                {[totA, totB].map((t, i) => (
-                  <td key={i} className={cn("p-1.5 text-center tabular-nums", i === 1 && "border-l")}>
-                    {t.pts} pts · {t.gf}-{t.gc}
-                    <span className="ml-1 font-normal text-muted-foreground">({t.pj} PJ)</span>
-                  </td>
-                ))}
+                <td className="p-1.5">Total (rivales con partido de los dos en ese campo)</td>
+                {[0, 1].flatMap((i) =>
+                  campos.map((c, k) => {
+                    const t = totales[k];
+                    const s = i === 0 ? t.a : t.b;
+                    return (
+                      <td key={`${i}-${c.clave}`} className={cn("p-1.5 text-center tabular-nums", k === 0 && "border-l")}>
+                        {t.n > 0 ? (
+                          <>
+                            {s.pts} pts · {s.gf}-{s.gc}
+                            <span className="block font-normal text-muted-foreground">({t.n} PJ)</span>
+                          </>
+                        ) : (
+                          <span className="font-normal text-muted-foreground">—</span>
+                        )}
+                      </td>
+                    );
+                  }),
+                )}
               </tr>
             </tfoot>
           )}
         </table>
       </div>
       <p className="mt-1 text-[11px] text-muted-foreground">
-        <span className="font-medium">vs</span> en casa, <span className="font-medium">@</span> fuera; en verde claro,
-        quien mejor puntúa contra ese rival. Si se han enfrentado a ese rival más de una vez, salen todos los
-        resultados.
+        En verde claro, quien mejor puntúa contra ese rival en ese campo. &quot;pend.&quot; = todavía no se ha jugado
+        (con la jornada).
       </p>
     </div>
   );
