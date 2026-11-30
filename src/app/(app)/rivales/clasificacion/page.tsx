@@ -21,7 +21,7 @@ import {
   nombreMostrado,
   ordinal,
   partidosDeEquipo,
-  rivalesComunes,
+  resultadosContraCadaRival,
   type Ambito,
   type FilaClasificacion,
   type PartidoDeEquipo,
@@ -31,6 +31,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { RivalesPestanas } from "@/components/rivales/rivales-pestanas";
+import { ResultadosContraRivales } from "@/components/rivales/resultados-contra-rivales";
 import type { IntervaloGol } from "@/lib/types/database.types";
 import { TRAMOS_GOLES, useGolesPropiosPorTramos } from "@/lib/goles-propios-tramos";
 import { apercibidos, expulsadosUltimoPartido, goleadores, tarjetas, type EventoLiga } from "@/lib/liga-jugadores";
@@ -173,7 +174,10 @@ export default function ClasificacionPage() {
     () => [...new Set([...calA, ...calB].map((c) => c.jornada))].sort((a, b) => a - b),
     [calA, calB],
   );
-  const comunes = equipo && otro ? rivalesComunes(liga, equipo, otro) : [];
+  const contraRivales = useMemo(
+    () => (equipo && otro ? resultadosContraCadaRival(liga, equipo, otro, tablaTotal) : []),
+    [liga, equipo, otro, tablaTotal],
+  );
 
   function ultimo(equipoFila: FilaClasificacion): PartidoDeEquipo | null {
     const lista = partidosDeEquipo(liga, equipoFila.equipo);
@@ -518,6 +522,13 @@ export default function ClasificacionPage() {
                           </ul>
                         )}
                       </div>
+                      {contraRivales.length > 0 && (
+                        <ResultadosContraRivales
+                          filas={contraRivales}
+                          nombreA={nombreEquipoVisto(equipo)}
+                          nombreB={nombreEquipoVisto(otro)}
+                        />
+                      )}
                       {equipo && jornadasPendientes.length > 0 && (
                         <div className="space-y-2">
                           <p className="text-xs text-muted-foreground">Lo que les queda por jugar</p>
@@ -642,41 +653,6 @@ export default function ClasificacionPage() {
                                   <td className="p-1 text-center tabular-nums">{tramosDe(equipo)?.contra[i]}</td>
                                   <td className="border-l p-1 text-center tabular-nums">{tramosDe(otro)?.favor[i]}</td>
                                   <td className="p-1 text-center tabular-nums">{tramosDe(otro)?.contra[i]}</td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-                      )}
-                      {comunes.length > 0 && (
-                        <div>
-                          <p className="mb-1 text-xs text-muted-foreground">Contra rivales comunes</p>
-                          <table className="w-full text-sm">
-                            <thead>
-                              <tr className="text-xs text-muted-foreground">
-                                <th className="p-1 text-left font-medium">Rival</th>
-                                <th className="p-1 text-center font-medium">{nombreEquipoVisto(equipo).slice(0, 14)}</th>
-                                <th className="p-1 text-center font-medium">{nombreEquipoVisto(otro).slice(0, 14)}</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {comunes.map((c) => (
-                                <tr key={c.rival} className="border-t">
-                                  <td className="p-1">{nombreEquipoVisto(c.rival)}</td>
-                                  {[c.deA, c.deB].map((lista, i) => (
-                                    <td key={i} className="p-1 text-center">
-                                      <span className="inline-flex flex-wrap justify-center gap-1">
-                                        {lista.map((p) => (
-                                          <span key={p.id} className="inline-flex items-center gap-1">
-                                            <span className="text-xs tabular-nums">
-                                              {p.gf}-{p.gc}
-                                            </span>
-                                            <Chip r={p.resultado} />
-                                          </span>
-                                        ))}
-                                      </span>
-                                    </td>
-                                  ))}
                                 </tr>
                               ))}
                             </tbody>

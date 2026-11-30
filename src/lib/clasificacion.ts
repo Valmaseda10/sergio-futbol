@@ -255,6 +255,48 @@ export function rivalesComunes(
     .sort((x, y) => x.rival.localeCompare(y.rival));
 }
 
+export interface FilaContraRival {
+  rival: string;
+  /** Puesto actual del rival en la tabla. */
+  posicion: number;
+  deA: PartidoDeEquipo[];
+  deB: PartidoDeEquipo[];
+  pendA: PartidoPorJugar[];
+  pendB: PartidoPorJugar[];
+}
+
+/**
+ * Cómo le ha ido a cada uno de los dos equipos contra CADA rival de la liga (los dos mismos
+ * quedan fuera), por puesto en la tabla: lo jugado, y lo que aún les queda con ese rival.
+ */
+export function resultadosContraCadaRival(
+  partidos: PartidoLiga[],
+  a: string,
+  b: string,
+  tabla: FilaClasificacion[],
+): FilaContraRival[] {
+  const ka = claveEquipo(a);
+  const kb = claveEquipo(b);
+  const pa = partidosDeEquipo(partidos, a);
+  const pb = partidosDeEquipo(partidos, b);
+  const ca = calendarioDe(partidos, a);
+  const cb = calendarioDe(partidos, b);
+  return tabla
+    .filter((f) => claveEquipo(f.equipo) !== ka && claveEquipo(f.equipo) !== kb)
+    .map((f) => {
+      const k = claveEquipo(f.equipo);
+      return {
+        rival: f.equipo,
+        posicion: f.posicion,
+        deA: pa.filter((x) => claveEquipo(x.rival) === k),
+        deB: pb.filter((x) => claveEquipo(x.rival) === k),
+        pendA: ca.filter((x) => claveEquipo(x.rival) === k),
+        pendB: cb.filter((x) => claveEquipo(x.rival) === k),
+      };
+    })
+    .sort((x, y) => x.posicion - y.posicion);
+}
+
 /** "1º", "2º"... */
 export function ordinal(n: number): string {
   return `${n}º`;
