@@ -84,6 +84,12 @@ function nombreCorto(j: LocalJugador) {
   return `${j.nombre} ${apellido}`.trim();
 }
 
+interface PartidoDia {
+  id: string;
+  rival: string;
+  local: boolean;
+}
+
 function fechaMuyCorta(fecha: string) {
   return new Date(`${fecha}T00:00:00`)
     .toLocaleDateString("es-ES", { day: "numeric", month: "short" })
@@ -109,7 +115,7 @@ function DiaEditor({
   };
   jugadores: LocalJugador[];
   lesionados: Set<string>;
-  partidosDelDia: { id: string; rival: string }[];
+  partidosDelDia: PartidoDia[];
   entrenamientoId: string | null;
   onClose: () => void;
 }) {
@@ -355,9 +361,12 @@ export function PlanificacionCalendario() {
     [jugadores],
   );
   const partidosPorFecha = useMemo(() => {
-    const m = new Map<string, { id: string; rival: string }[]>();
+    const m = new Map<string, PartidoDia[]>();
     for (const p of partidos) {
-      m.set(p.fecha, [...(m.get(p.fecha) ?? []), { id: p.id, rival: p.rival }]);
+      m.set(p.fecha, [
+        ...(m.get(p.fecha) ?? []),
+        { id: p.id, rival: p.rival, local: p.local_visitante === "local" },
+      ]);
     }
     return m;
   }, [partidos]);
@@ -415,7 +424,7 @@ export function PlanificacionCalendario() {
 
   const diasConContenido = dias.filter((f) => {
     const p = planPorFecha.get(f);
-    return p && (p.entrena || p.nota);
+    return (p && (p.entrena || p.nota)) || partidosPorFecha.has(f);
   });
   const totalEntrenos = dias.filter((f) => planPorFecha.get(f)?.entrena).length;
 
@@ -452,7 +461,7 @@ export function PlanificacionCalendario() {
               const d = new Date(`${fecha}T00:00:00`);
               const diaMes = d.getDate();
               const primeroDeMes = diaMes === 1 || fecha === PLAN_INICIO;
-              const hayPartido = (partidosPorFecha.get(fecha) ?? []).length > 0;
+              const partidosDia = partidosPorFecha.get(fecha) ?? [];
               const ausentesDia = ausentesPorFecha.get(fecha) ?? [];
               const nAusentes = ausentesDia.length;
               return (
@@ -499,12 +508,23 @@ export function PlanificacionCalendario() {
                       {nAusentes > 4 && <span>+{nAusentes - 4} más</span>}
                     </span>
                   )}
-                  {(hayPartido || p?.nota) && (
-                    <span className="mt-auto flex items-center gap-1">
-                      {hayPartido && <Trophy className="size-3 text-gold" />}
-                      {p?.nota && (
-                        <StickyNote className="size-3 text-muted-foreground" />
-                      )}
+                  {partidosDia.map((pd) => (
+                    <span
+                      key={pd.id}
+                      className="flex w-full flex-col text-[9px] font-semibold leading-tight text-amber-700 dark:text-amber-400 sm:text-[10px]"
+                    >
+                      <span className="flex items-center gap-0.5">
+                        <Trophy className="size-3 shrink-0" />
+                        Partido
+                      </span>
+                      <span className="[overflow-wrap:anywhere]">
+                        {pd.local ? "vs" : "@"} {pd.rival}
+                      </span>
+                    </span>
+                  ))}
+                  {p?.nota && (
+                    <span className="mt-auto">
+                      <StickyNote className="size-3 text-muted-foreground" />
                     </span>
                   )}
                 </button>
@@ -546,7 +566,8 @@ export function PlanificacionCalendario() {
         {diasConContenido.length > 0 && (
           <ul className="space-y-2 border-t pt-3">
             {diasConContenido.map((fecha) => {
-              const p = planPorFecha.get(fecha)!;
+              const p = planPorFecha.get(fecha);
+              const partidosDia = partidosPorFecha.get(fecha) ?? [];
               return (
                 <li key={fecha}>
                   <button
@@ -555,12 +576,19 @@ export function PlanificacionCalendario() {
                     className="w-full text-left text-sm hover:opacity-80"
                   >
                     <span className="font-medium">{fechaCorta(fecha)}</span>
-                    <span className="text-muted-foreground">
-                      {p.entrena
-                        ? ` · Entrenamiento${p.hora ? ` ${p.hora.slice(0, 5)}` : ""}`
-                        : " · Sin entreno"}
-                    </span>
-                    {p.nota && (
+                    {(p?.entrena || partidosDia.length === 0) && (
+                      <span className="text-muted-foreground">
+                        {p?.entrena
+                          ? ` · Entrenamiento${p.hora ? ` ${p.hora.slice(0, 5)}` : ""}`
+                          : " · Sin entreno"}
+                      </span>
+                    )}
+                    {partidosDia.map((pd) => (
+                      <span key={pd.id} className="font-medium text-amber-700 dark:text-amber-400">
+                        {` · Partido ${pd.local ? "vs" : "@"} ${pd.rival}`}
+                      </span>
+                    ))}
+                    {p?.nota && (
                       <span className="block text-xs text-muted-foreground">
                         {p.nota}
                       </span>
