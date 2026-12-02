@@ -8,7 +8,7 @@ import { Pencil, Printer } from "lucide-react";
 import { marcarCapitanJugadorLocal } from "@/app/(app)/plantilla/local-actions";
 import { localDb, type LocalPartido } from "@/lib/db/local-db";
 import { createClient } from "@/lib/supabase/client";
-import { calcularStatsJugadores } from "@/lib/estadisticas";
+import { calcularStatsJugadores, DURACION_PARTIDO_MINUTOS } from "@/lib/estadisticas";
 import { temporadaActual, enTemporada } from "@/lib/temporada";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -49,6 +49,7 @@ type CategoriaDialogoPartidos =
   | "titular"
   | "suplente"
   | "gol_encajado"
+  | "minutos"
   | TipoEventoConDetalle;
 
 // Un partido con cuántas veces ha pasado ahí ese evento (2 goles en el mismo
@@ -66,6 +67,7 @@ const DIALOGO_PARTIDOS_TITULO: Record<CategoriaDialogoPartidos, string> = {
   gol:"Partidos con gol",
   asistencia: "Partidos con asistencia",
   gol_encajado: "Partidos con gol encajado",
+  minutos: "Minutos por partido",
   tarjeta_amarilla: "Partidos con tarjeta amarilla",
   tarjeta_roja: "Partidos con tarjeta roja",
 };
@@ -391,6 +393,42 @@ export default function FichaJugadorPage() {
       .sort((a, b) => b.partido.fecha.localeCompare(a.partido.fecha));
   }, [jugador, esPortero, partidos, alineaciones, eventos, temporada, faseSel, hoy]);
 
+  // Minutos jugados en cada partido (dentro del filtro de temporada/fase). Se calcula con la misma
+  // función que el total, partido a partido, así que la suma de la lista es exactamente el total
+  // que sale en "Minutos". Incluye los partidos en los que estuvo en la alineación aunque no
+  // llegara a entrar (0 min).
+  const { minutosPorPartido, minutosPosibles } = useMemo(() => {
+    if (!jugador) return { minutosPorPartido: [], minutosPosibles: 0 };
+
+    const partidosFiltrados = partidos.filter(
+      (p) =>
+        enTemporada(p.fecha, temporada) &&
+        (faseSel === "todas" || p.fase === faseSel),
+    );
+    const partidoIds = new Set(partidosFiltrados.map((p) => p.id));
+    const partidosPorId = new Map(partidosFiltrados.map((p) => [p.id, p]));
+    const lista = alineaciones
+      .filter((a) => a.jugador_id === jugador.id && partidoIds.has(a.partido_id))
+      .map((a) => {
+        const partido = partidosPorId.get(a.partido_id) as LocalPartido;
+        const stats = calcularStatsJugadores(
+          [jugador],
+          eventos.filter((e) => e.partido_id === a.partido_id),
+          [],
+          [a],
+          [],
+          [],
+          hoy,
+        )[0];
+        return { partido, minutos: stats.minutosAprox, titular: a.titular };
+      })
+      .sort((x, y) => y.partido.fecha.localeCompare(x.partido.fecha));
+    const jugados = partidosFiltrados.filter(
+      (p) => p.resultado_favor != null && p.resultado_contra != null,
+    ).length;
+    return { minutosPorPartido: lista, minutosPosibles: jugados * DURACION_PARTIDO_MINUTOS };
+  }, [jugador, partidos, alineaciones, eventos, temporada, faseSel, hoy]);
+
   const [dialogoPartidos, setDialogoPartidos] = useState<CategoriaDialogoPartidos | null>(
     null,
   );
@@ -410,7 +448,7 @@ export default function FichaJugadorPage() {
                   ? partidosDesconvocado
                   : dialogoPartidos === "gol_encajado"
                     ? partidosConGolEncajado
-                    : dialogoPartidos
+                    : dialogoPartidos && dialogoPartidos !== "minutos"
                       ? partidosPorEvento[dialogoPartidos]
                       : [],
           },
@@ -532,12 +570,11 @@ export default function FichaJugadorPage() {
                 valor={statsTemporada.suplencias}
                 onClick={() => setDialogoPartidos("suplente")}
               />
-              <div>
-                <p className="font-heading text-xl tabular-nums">
-                  {statsTemporada.minutosAprox}
-                </p>
-                <p className="text-xs text-muted-foreground">Minutos</p>
-              </div>
+              <TileEstadisticaClicable
+                label="Minutos"
+                valor={statsTemporada.minutosAprox}
+                onClick={() => setDialogoPartidos("minutos")}
+              />
             </div>
             <div className="grid grid-cols-5 gap-y-3">
               {esPortero ? (
@@ -709,6 +746,52 @@ export default function FichaJugadorPage() {
               {dialogoPartidos && DIALOGO_PARTIDOS_TITULO[dialogoPartidos]}
             </DialogTitle>
           </DialogHeader>
+          {dialogoPartidos === "minutos" ? (
+            <div className="space-y-2">
+              <div className="max-h-[55vh] overflow-y-auto">
+                {minutosPorPartido.length === 0 ? (
+                  <p className="py-2 text-sm text-muted-foreground">Ninguno</p>
+                ) : (
+                  <ul className="divide-y">
+                    {minutosPorPartido.map(({ partido: p, minutos, titular }) => (
+                      <li key={p.id}>
+                        <Link
+                          href={`/partidos/${p.id}`}
+                          onClick={() => setDialogoPartidos(null)}
+                          className="flex items-center gap-3 py-2 text-sm hover:bg-muted/50"
+                        >
+                          <span className="min-w-0 flex-1 truncate font-medium">
+                            vs {p.rival}
+                            <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                              {titular ? "titular" : "suplente"}
+                            </span>
+                          </span>
+                          <span className="shrink-0 text-xs text-muted-foreground">
+                            {formatearFechaCorta(p.fecha)}
+                          </span>
+                          <span className="w-14 shrink-0 text-right font-heading tabular-nums">
+                            {minutos} min
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <div className="flex items-center justify-between border-t pt-2 text-sm font-semibold">
+                <span>
+                  Total
+                  {minutosPosibles > 0 && (
+                    <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                      {Math.round((statsTemporada?.minutosAprox ?? 0) / minutosPosibles * 100)} % de{" "}
+                      {minutosPosibles} min
+                    </span>
+                  )}
+                </span>
+                <span className="font-heading tabular-nums">{statsTemporada?.minutosAprox ?? 0} min</span>
+              </div>
+            </div>
+          ) : (
           <div className="max-h-[60vh] space-y-4 overflow-y-auto">
             {seccionesDialogo.map(({ titulo, lista }) => (
               <div key={titulo ?? "unica"}>
@@ -747,6 +830,7 @@ export default function FichaJugadorPage() {
               </div>
             ))}
           </div>
+          )}
         </DialogContent>
       </Dialog>
     </div>
