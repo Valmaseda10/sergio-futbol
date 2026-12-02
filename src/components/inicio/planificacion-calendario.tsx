@@ -30,7 +30,15 @@ import {
 const PLAN_INICIO = "2026-12-14";
 const PLAN_FIN = "2027-01-17";
 
-const CABECERA_DIAS = ["L", "M", "X", "J", "V", "S", "D"];
+const CABECERA_DIAS = [
+  { corto: "Lun", largo: "Lunes" },
+  { corto: "Mar", largo: "Martes" },
+  { corto: "Mié", largo: "Miércoles" },
+  { corto: "Jue", largo: "Jueves" },
+  { corto: "Vie", largo: "Viernes" },
+  { corto: "Sáb", largo: "Sábado" },
+  { corto: "Dom", largo: "Domingo" },
+];
 
 function sumarDias(fechaISO: string, dias: number) {
   const d = new Date(`${fechaISO}T00:00:00`);
@@ -334,9 +342,12 @@ export function PlanificacionCalendario() {
         </p>
 
         <div>
-          <div className="mb-1 grid grid-cols-7 gap-1 text-center text-[11px] font-medium text-muted-foreground">
+          <div className="mb-1 grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-foreground">
             {CABECERA_DIAS.map((d) => (
-              <span key={d}>{d}</span>
+              <span key={d.corto}>
+                <span className="sm:hidden">{d.corto}</span>
+                <span className="hidden sm:inline">{d.largo}</span>
+              </span>
             ))}
           </div>
           <div className="grid grid-cols-7 gap-1">
