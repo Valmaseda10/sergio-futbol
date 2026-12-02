@@ -32,10 +32,13 @@ export interface ConvocadoReciente {
 
 type EstadoPartido = "titular" | "suplente" | "no";
 
-type Columna = Exclude<keyof JugadorStats, "id" | "nombre" | "apellidos">;
+// "pctMinutos" no es un campo de JugadorStats: se calcula aquí (minutos del jugador sobre los del
+// total de partidos jugados) y ordena igual que los minutos, porque el total es el mismo para todos.
+type Columna = Exclude<keyof JugadorStats, "id" | "nombre" | "apellidos"> | "pctMinutos";
 
 const COLUMNAS: { key: Columna; label: string }[] = [
   { key: "minutosAprox", label: "Minutos" },
+  { key: "pctMinutos", label: "% Min." },
   { key: "convocatorias", label: "Convoc." },
   { key: "titularidades", label: "Titular" },
   { key: "suplencias", label: "Suplente" },
@@ -75,8 +78,11 @@ export function JugadoresTable({
   partidosRecientes = [],
   alineaciones = [],
   convocados = [],
+  minutosTotales = 0,
 }: {
   jugadores: JugadorStats[];
+  /** Minutos de todos los partidos jugados (partidos × duración): el 100 % del "% Min.". */
+  minutosTotales?: number;
   /** Últimos partidos jugados, del más antiguo al más reciente. */
   partidosRecientes?: PartidoReciente[];
   alineaciones?: AlineacionReciente[];
@@ -125,6 +131,7 @@ export function JugadoresTable({
 
   const ordenados = useMemo(() => {
     const valor = (j: JugadorStats): number => {
+      if (orden === "pctMinutos") return j.minutosAprox;
       return j[orden] ?? -1;
     };
     return [...jugadores].sort((a, b) => {
@@ -195,6 +202,9 @@ export function JugadoresTable({
                   )}
                 </TableCell>
                 <TableCell className="tabular-nums">{j.minutosAprox}</TableCell>
+                <TableCell className="tabular-nums">
+                  {minutosTotales > 0 ? `${Math.round((j.minutosAprox / minutosTotales) * 100)}%` : "—"}
+                </TableCell>
                 <TableCell className="tabular-nums">{j.convocatorias}</TableCell>
                 <TableCell className="tabular-nums">{j.titularidades}</TableCell>
                 <TableCell className="tabular-nums">{j.suplencias}</TableCell>

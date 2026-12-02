@@ -595,6 +595,7 @@ export default function EstadisticasPage() {
               partidosRecientes={ultimosPartidos}
               alineaciones={alineacionesTemporada}
               convocados={convocatoriasTemporada}
+              minutosTotales={partidosJugados.length * DURACION_PARTIDO_MINUTOS}
             />
           )}
         </CardContent>
