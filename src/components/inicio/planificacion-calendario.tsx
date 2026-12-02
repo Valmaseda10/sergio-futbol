@@ -5,8 +5,15 @@ import Link from "next/link";
 import { useLiveQuery } from "dexie-react-hooks";
 import { toast } from "sonner";
 import { CalendarDays, Dumbbell, StickyNote, Trophy } from "lucide-react";
-import { guardarPlanificacionDiaLocal } from "@/app/(app)/inicio/local-actions";
-import { localDb, type LocalJugador } from "@/lib/db/local-db";
+import {
+  guardarAusenciasDiaLocal,
+  guardarPlanificacionDiaLocal,
+} from "@/app/(app)/inicio/local-actions";
+import {
+  localDb,
+  type LocalJugador,
+  type LocalPlanificacionAusencia,
+} from "@/lib/db/local-db";
 import { capitalizarPrimera } from "@/lib/date";
 import { cn } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -77,6 +84,12 @@ function nombreCorto(j: LocalJugador) {
   return `${j.nombre} ${apellido}`.trim();
 }
 
+function fechaMuyCorta(fecha: string) {
+  return new Date(`${fecha}T00:00:00`)
+    .toLocaleDateString("es-ES", { day: "numeric", month: "short" })
+    .replace(".", "");
+}
+
 function DiaEditor({
   fecha,
   inicial,
@@ -91,7 +104,8 @@ function DiaEditor({
     entrena: boolean;
     hora: string;
     nota: string;
-    ausentes: string[];
+    /** Jugadores que faltan ese día y hasta qué fecha (incluida). */
+    ausentes: { jugador_id: string; hasta: string }[];
   };
   jugadores: LocalJugador[];
   lesionados: Set<string>;
@@ -102,18 +116,22 @@ function DiaEditor({
   const [entrena, setEntrena] = useState(inicial.entrena);
   const [hora, setHora] = useState(inicial.hora);
   const [nota, setNota] = useState(inicial.nota);
-  const [ausentes, setAusentes] = useState<Set<string>>(
-    new Set(inicial.ausentes),
+  const [ausentes, setAusentes] = useState<Map<string, string>>(
+    new Map(inicial.ausentes.map((a) => [a.jugador_id, a.hasta])),
   );
   const [guardando, setGuardando] = useState(false);
 
   function toggleAusente(id: string, marcado: boolean) {
     setAusentes((prev) => {
-      const next = new Set(prev);
-      if (marcado) next.add(id);
+      const next = new Map(prev);
+      if (marcado) next.set(id, fecha);
       else next.delete(id);
       return next;
     });
+  }
+
+  function cambiarHasta(id: string, hasta: string) {
+    setAusentes((prev) => new Map(prev).set(id, hasta || fecha));
   }
 
   async function handleGuardar() {
@@ -123,11 +141,18 @@ function DiaEditor({
       entrena,
       hora: entrena && hora ? hora : null,
       nota,
-      ausentes: [...ausentes],
+    });
+    const resultAus = await guardarAusenciasDiaLocal({
+      fecha,
+      ausencias: [...ausentes].map(([jugador_id, hasta]) => ({
+        jugador_id,
+        hasta,
+      })),
     });
     setGuardando(false);
-    if ("error" in result) {
-      toast.error(result.error);
+    const error = "error" in result ? result.error : "error" in resultAus ? resultAus.error : null;
+    if (error) {
+      toast.error(error);
       return;
     }
     onClose();
@@ -217,26 +242,46 @@ function DiaEditor({
               </span>
             )}
           </Label>
-          <ul className="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
-            {jugadores.map((j) => (
-              <li key={j.id}>
-                <label className="flex min-h-9 cursor-pointer items-center gap-2 py-1 text-sm">
-                  <Checkbox
-                    checked={ausentes.has(j.id)}
-                    onCheckedChange={(v) => toggleAusente(j.id, v === true)}
-                  />
-                  <span className="truncate">
-                    {j.dorsal != null ? `${j.dorsal} · ` : ""}
-                    {nombreCorto(j)}
-                  </span>
-                  {lesionados.has(j.id) && (
-                    <span className="shrink-0 text-xs text-destructive">
-                      lesionado
+          <p className="text-xs text-muted-foreground">
+            Marca al jugador y elige hasta qué día no estará disponible
+            (incluido).
+          </p>
+          <ul className="space-y-0.5">
+            {jugadores.map((j) => {
+              const hasta = ausentes.get(j.id);
+              return (
+                <li key={j.id} className="flex items-center gap-2">
+                  <label className="flex min-h-9 min-w-0 flex-1 cursor-pointer items-center gap-2 py-1 text-sm">
+                    <Checkbox
+                      checked={hasta !== undefined}
+                      onCheckedChange={(v) => toggleAusente(j.id, v === true)}
+                    />
+                    <span className="truncate">
+                      {j.dorsal != null ? `${j.dorsal} · ` : ""}
+                      {nombreCorto(j)}
+                    </span>
+                    {lesionados.has(j.id) && (
+                      <span className="shrink-0 text-xs text-destructive">
+                        lesionado
+                      </span>
+                    )}
+                  </label>
+                  {hasta !== undefined && (
+                    <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+                      hasta
+                      <Input
+                        type="date"
+                        value={hasta}
+                        min={fecha}
+                        onChange={(e) => cambiarHasta(j.id, e.target.value)}
+                        aria-label={`${nombreCorto(j)} no disponible hasta`}
+                        className="h-8 w-36 px-2 text-xs"
+                      />
                     </span>
                   )}
-                </label>
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ul>
         </div>
       </div>
@@ -265,6 +310,14 @@ export function PlanificacionCalendario() {
         ),
     [],
     [],
+  );
+  const ausencias = useLiveQuery(
+    () =>
+      localDb.planificacion_ausencias
+        .filter((a) => a.fecha_inicio <= PLAN_FIN && a.fecha_fin >= PLAN_INICIO)
+        .toArray(),
+    [],
+    [] as LocalPlanificacionAusencia[],
   );
   const partidos = useLiveQuery(
     () =>
@@ -317,9 +370,52 @@ export function PlanificacionCalendario() {
     [lesiones],
   );
 
+  // Nombre con el que sale cada jugador en las casillas: solo el nombre de
+  // pila, salvo que haya dos con el mismo (entonces lleva la inicial del apellido).
+  const nombreCasilla = useMemo(() => {
+    const repetidos = new Map<string, number>();
+    for (const j of jugadores) {
+      repetidos.set(j.nombre, (repetidos.get(j.nombre) ?? 0) + 1);
+    }
+    return (j: LocalJugador) =>
+      (repetidos.get(j.nombre) ?? 0) > 1
+        ? `${j.nombre} ${j.apellidos.trim().charAt(0)}.`
+        : j.nombre;
+  }, [jugadores]);
+
+  // Quién falta cada día del calendario (una ausencia cubre todos los días de su tramo).
+  const ausentesPorFecha = useMemo(() => {
+    const m = new Map<string, LocalJugador[]>();
+    for (const f of dias) {
+      const lista: LocalJugador[] = [];
+      const vistos = new Set<string>();
+      for (const a of ausencias) {
+        if (a.fecha_inicio > f || a.fecha_fin < f || vistos.has(a.jugador_id)) continue;
+        const j = jugadoresPorId.get(a.jugador_id);
+        if (!j) continue;
+        vistos.add(a.jugador_id);
+        lista.push(j);
+      }
+      if (lista.length > 0) m.set(f, lista);
+    }
+    return m;
+  }, [dias, ausencias, jugadoresPorId]);
+
+  const ausenciasOrdenadas = useMemo(
+    () =>
+      ausencias
+        .filter((a) => jugadoresPorId.has(a.jugador_id))
+        .sort(
+          (a, b) =>
+            a.fecha_inicio.localeCompare(b.fecha_inicio) ||
+            a.fecha_fin.localeCompare(b.fecha_fin),
+        ),
+    [ausencias, jugadoresPorId],
+  );
+
   const diasConContenido = dias.filter((f) => {
     const p = planPorFecha.get(f);
-    return p && (p.entrena || p.nota || p.ausentes.length > 0);
+    return p && (p.entrena || p.nota);
   });
   const totalEntrenos = dias.filter((f) => planPorFecha.get(f)?.entrena).length;
 
@@ -357,15 +453,16 @@ export function PlanificacionCalendario() {
               const diaMes = d.getDate();
               const primeroDeMes = diaMes === 1 || fecha === PLAN_INICIO;
               const hayPartido = (partidosPorFecha.get(fecha) ?? []).length > 0;
-              const nAusentes = p?.ausentes.length ?? 0;
+              const ausentesDia = ausentesPorFecha.get(fecha) ?? [];
+              const nAusentes = ausentesDia.length;
               return (
                 <button
                   key={fecha}
                   type="button"
                   onClick={() => setSeleccionado(fecha)}
-                  aria-label={`${fechaLarga(fecha)}${p?.entrena ? ", hay entrenamiento" : ""}${nAusentes > 0 ? `, faltan ${nAusentes}` : ""}`}
+                  aria-label={`${fechaLarga(fecha)}${p?.entrena ? ", hay entrenamiento" : ""}${nAusentes > 0 ? `, faltan ${ausentesDia.map(nombreCasilla).join(", ")}` : ""}`}
                   className={cn(
-                    "flex min-h-[3.75rem] flex-col items-start gap-0.5 rounded-md border p-1 text-left text-xs transition-colors hover:bg-accent",
+                    "flex min-h-[4.5rem] flex-col items-start gap-0.5 rounded-md border p-1 text-left text-xs transition-colors hover:bg-accent",
                     p?.entrena
                       ? "border-pitch bg-pitch/15"
                       : "border-border bg-card",
@@ -392,31 +489,64 @@ export function PlanificacionCalendario() {
                       {p.hora && <span>{p.hora.slice(0, 5)}</span>}
                     </span>
                   )}
-                  <span className="mt-auto flex items-center gap-1">
-                    {hayPartido && <Trophy className="size-3 text-gold" />}
-                    {p?.nota && (
-                      <StickyNote className="size-3 text-muted-foreground" />
-                    )}
-                    {nAusentes > 0 && (
-                      <span className="rounded bg-destructive/15 px-1 text-[10px] font-semibold leading-4 text-destructive">
-                        −{nAusentes}
-                      </span>
-                    )}
-                  </span>
+                  {nAusentes > 0 && (
+                    <span className="flex w-full flex-col text-[9px] font-medium leading-tight text-destructive sm:text-[10px]">
+                      {ausentesDia.slice(0, 4).map((j) => (
+                        <span key={j.id} className="[overflow-wrap:anywhere]">
+                          {nombreCasilla(j)}
+                        </span>
+                      ))}
+                      {nAusentes > 4 && <span>+{nAusentes - 4} más</span>}
+                    </span>
+                  )}
+                  {(hayPartido || p?.nota) && (
+                    <span className="mt-auto flex items-center gap-1">
+                      {hayPartido && <Trophy className="size-3 text-gold" />}
+                      {p?.nota && (
+                        <StickyNote className="size-3 text-muted-foreground" />
+                      )}
+                    </span>
+                  )}
                 </button>
               );
             })}
           </div>
         </div>
 
+        {ausenciasOrdenadas.length > 0 && (
+          <div className="space-y-2 border-t pt-3">
+            <p className="text-xs font-medium text-muted-foreground">
+              Jugadores que faltan
+            </p>
+            <ul className="space-y-1.5">
+              {ausenciasOrdenadas.map((a) => {
+                const j = jugadoresPorId.get(a.jugador_id)!;
+                const abrirEn = a.fecha_inicio < PLAN_INICIO ? PLAN_INICIO : a.fecha_inicio;
+                return (
+                  <li key={a.id}>
+                    <button
+                      type="button"
+                      onClick={() => setSeleccionado(abrirEn)}
+                      className="w-full text-left text-sm hover:opacity-80"
+                    >
+                      <span className="font-medium">{nombreCorto(j)}</span>
+                      <span className="text-destructive">
+                        {a.fecha_inicio === a.fecha_fin
+                          ? ` · ${fechaMuyCorta(a.fecha_inicio)}`
+                          : ` · del ${fechaMuyCorta(a.fecha_inicio)} al ${fechaMuyCorta(a.fecha_fin)}`}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+
         {diasConContenido.length > 0 && (
           <ul className="space-y-2 border-t pt-3">
             {diasConContenido.map((fecha) => {
               const p = planPorFecha.get(fecha)!;
-              const nombres = p.ausentes
-                .map((id) => jugadoresPorId.get(id))
-                .filter((j): j is LocalJugador => !!j)
-                .map(nombreCorto);
               return (
                 <li key={fecha}>
                   <button
@@ -430,11 +560,6 @@ export function PlanificacionCalendario() {
                         ? ` · Entrenamiento${p.hora ? ` ${p.hora.slice(0, 5)}` : ""}`
                         : " · Sin entreno"}
                     </span>
-                    {nombres.length > 0 && (
-                      <span className="block text-xs text-destructive">
-                        Faltan: {nombres.join(", ")}
-                      </span>
-                    )}
                     {p.nota && (
                       <span className="block text-xs text-muted-foreground">
                         {p.nota}
@@ -463,7 +588,13 @@ export function PlanificacionCalendario() {
                 entrena: planSel?.entrena ?? false,
                 hora: planSel?.hora ? planSel.hora.slice(0, 5) : "",
                 nota: planSel?.nota ?? "",
-                ausentes: planSel?.ausentes ?? [],
+                ausentes: ausencias
+                  .filter(
+                    (a) =>
+                      a.fecha_inicio <= seleccionado &&
+                      a.fecha_fin >= seleccionado,
+                  )
+                  .map((a) => ({ jugador_id: a.jugador_id, hasta: a.fecha_fin })),
               }}
               jugadores={jugadores}
               lesionados={lesionados}

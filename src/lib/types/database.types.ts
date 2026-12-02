@@ -1093,7 +1093,6 @@ export interface Database {
           entrena: boolean;
           hora: string | null;
           nota: string | null;
-          ausentes: string[];
           created_at: string;
         };
         Insert: {
@@ -1102,10 +1101,27 @@ export interface Database {
           entrena?: boolean;
           hora?: string | null;
           nota?: string | null;
-          ausentes?: string[];
           created_at?: string;
         };
         Update: Partial<Database["public"]["Tables"]["planificacion_dias"]["Insert"]>;
+        Relationships: [];
+      };
+      planificacion_ausencias: {
+        Row: {
+          id: string;
+          jugador_id: string;
+          fecha_inicio: string;
+          fecha_fin: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          jugador_id: string;
+          fecha_inicio: string;
+          fecha_fin: string;
+          created_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["planificacion_ausencias"]["Insert"]>;
         Relationships: [];
       };
       multas: {

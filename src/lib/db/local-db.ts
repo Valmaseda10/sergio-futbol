@@ -39,6 +39,8 @@ export type LocalHorarioEntrenamiento = Tables["horario_entrenamiento"]["Row"];
 export type LocalRecordatorio = Tables["recordatorios"]["Row"];
 export type LocalNota = Tables["notas"]["Row"];
 export type LocalPlanificacionDia = Tables["planificacion_dias"]["Row"];
+export type LocalPlanificacionAusencia =
+  Tables["planificacion_ausencias"]["Row"];
 export type LocalMulta = Tables["multas"]["Row"];
 export type LocalNorma = Tables["normas"]["Row"];
 export type LocalTareaGuardada = Tables["tareas_guardadas"]["Row"];
@@ -82,6 +84,7 @@ export const SYNCED_TABLES = [
   "recordatorios",
   "notas",
   "planificacion_dias",
+  "planificacion_ausencias",
   "multas",
   "normas",
   "tareas_guardadas",
@@ -161,6 +164,7 @@ class LocalDb extends Dexie {
   recordatorios!: Table<LocalRecordatorio, string>;
   notas!: Table<LocalNota, string>;
   planificacion_dias!: Table<LocalPlanificacionDia, string>;
+  planificacion_ausencias!: Table<LocalPlanificacionAusencia, string>;
   multas!: Table<LocalMulta, string>;
   normas!: Table<LocalNorma, string>;
   tareas_guardadas!: Table<LocalTareaGuardada, string>;
@@ -306,6 +310,10 @@ class LocalDb extends Dexie {
 
     this.version(26).stores({
       planificacion_dias: "id, fecha",
+    });
+
+    this.version(27).stores({
+      planificacion_ausencias: "id, jugador_id, fecha_inicio",
     });
   }
 }
