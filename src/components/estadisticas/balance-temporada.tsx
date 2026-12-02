@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import Link from "next/link";
 import {
   Trophy,
   Target,
@@ -61,10 +62,10 @@ function RankingLista({
                 <span className="w-4 shrink-0 text-xs tabular-nums text-muted-foreground">
                   {i + 1}
                 </span>
-                <span className="truncate">
+                <Link href={`/plantilla/${it.jugador.id}`} className="truncate hover:underline">
                   {it.jugador.dorsal != null ? `${it.jugador.dorsal} · ` : ""}
                   {nombreCorto(it.jugador)}
-                </span>
+                </Link>
               </span>
               <span className="shrink-0 font-medium tabular-nums">
                 {it.valor}

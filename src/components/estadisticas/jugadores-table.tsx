@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import {
   Table,
@@ -185,8 +186,10 @@ export function JugadoresTable({
             return (
               <TableRow key={j.id}>
                 <TableCell className="whitespace-nowrap font-medium uppercase">
-                  {j.dorsal != null ? `${j.dorsal} · ` : ""}
-                  {j.nombre} {j.apellidos}
+                  <Link href={`/plantilla/${j.id}`} className="hover:underline">
+                    {j.dorsal != null ? `${j.dorsal} · ` : ""}
+                    {j.nombre} {j.apellidos}
+                  </Link>
                   {r && hayRecientes && (
                     <span className="mt-0.5 flex gap-0.5">
                       {r.estados.map((e, i) => (
