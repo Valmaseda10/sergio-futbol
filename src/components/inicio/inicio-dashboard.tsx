@@ -30,6 +30,7 @@ import { HorarioSemanalResumen } from "@/components/entrenamientos/horario-seman
 import { RecordatoriosPanel } from "@/components/inicio/recordatorios-panel";
 import { NotasPanel } from "@/components/inicio/notas-panel";
 import { MultasPanel } from "@/components/inicio/multas-panel";
+import { PlanificacionCalendario } from "@/components/inicio/planificacion-calendario";
 import { SancionadosRival } from "@/components/rivales/sancionados-rival";
 
 function hoyISO() {
@@ -271,6 +272,8 @@ export function InicioDashboard({
           Calendario
         </Button>
       </div>
+
+      <PlanificacionCalendario />
 
       <RecordatoriosPanel />
 

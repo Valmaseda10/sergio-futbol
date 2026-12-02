@@ -7,6 +7,7 @@ import {
   localDb,
   type LocalRecordatorio,
   type LocalNota,
+  type LocalPlanificacionDia,
   type LocalMulta,
   type LocalNorma,
 } from "@/lib/db/local-db";
@@ -16,6 +17,10 @@ import {
   type RecordatorioFormValues,
 } from "@/lib/validations/recordatorio";
 import { notaSchema, type NotaFormValues } from "@/lib/validations/nota";
+import {
+  planificacionDiaSchema,
+  type PlanificacionDiaValues,
+} from "@/lib/validations/planificacion";
 import {
   multaSchema,
   normaSchema,
@@ -203,5 +208,53 @@ export async function resolverTodasLasMultasLocal(): Promise<SimpleResult> {
     await queueMutation("multas", "update", m.id, { resuelta: true });
   }
 
+  return { success: true };
+}
+
+/**
+ * Guarda la planificación de un día del calendario de Inicio (una fila por
+ * fecha). Si el día se queda sin nada marcado y ya existía, se borra la fila.
+ */
+export async function guardarPlanificacionDiaLocal(
+  values: PlanificacionDiaValues,
+): Promise<SimpleResult> {
+  const parsed = planificacionDiaSchema.safeParse(values);
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Datos no válidos" };
+  }
+  const { fecha, entrena, hora, nota, ausentes } = parsed.data;
+
+  const existente = await localDb.planificacion_dias
+    .where("fecha")
+    .equals(fecha)
+    .first();
+  const vacio = !entrena && !hora && !nota && ausentes.length === 0;
+
+  if (existente) {
+    if (vacio) {
+      await localDb.planificacion_dias.delete(existente.id);
+      await queueMutation("planificacion_dias", "delete", existente.id);
+      return { success: true };
+    }
+    const patch = { entrena, hora: hora || null, nota: nota || null, ausentes };
+    await localDb.planificacion_dias.update(existente.id, patch);
+    await queueMutation("planificacion_dias", "update", existente.id, patch);
+    return { success: true };
+  }
+
+  if (vacio) return { success: true };
+
+  const id = crypto.randomUUID();
+  const row: LocalPlanificacionDia = {
+    id,
+    fecha,
+    entrena,
+    hora: hora || null,
+    nota: nota || null,
+    ausentes,
+    created_at: new Date().toISOString(),
+  };
+  await localDb.planificacion_dias.put(row);
+  await queueMutation("planificacion_dias", "insert", id, row);
   return { success: true };
 }

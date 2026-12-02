@@ -38,6 +38,7 @@ export type LocalRivalDocumento = Tables["rivales_documentos"]["Row"];
 export type LocalHorarioEntrenamiento = Tables["horario_entrenamiento"]["Row"];
 export type LocalRecordatorio = Tables["recordatorios"]["Row"];
 export type LocalNota = Tables["notas"]["Row"];
+export type LocalPlanificacionDia = Tables["planificacion_dias"]["Row"];
 export type LocalMulta = Tables["multas"]["Row"];
 export type LocalNorma = Tables["normas"]["Row"];
 export type LocalTareaGuardada = Tables["tareas_guardadas"]["Row"];
@@ -80,6 +81,7 @@ export const SYNCED_TABLES = [
   "horario_entrenamiento",
   "recordatorios",
   "notas",
+  "planificacion_dias",
   "multas",
   "normas",
   "tareas_guardadas",
@@ -116,6 +118,7 @@ export const CONFLICT_TARGETS: Partial<Record<SyncedTable, string>> = {
   hojas_partido: "partido_id",
   presentaciones_partido: "partido_id",
   competicion_viernes: "fecha,ronda,jugador_id,tipo",
+  planificacion_dias: "fecha",
 };
 
 export interface OutboxEntry {
@@ -157,6 +160,7 @@ class LocalDb extends Dexie {
   horario_entrenamiento!: Table<LocalHorarioEntrenamiento, string>;
   recordatorios!: Table<LocalRecordatorio, string>;
   notas!: Table<LocalNota, string>;
+  planificacion_dias!: Table<LocalPlanificacionDia, string>;
   multas!: Table<LocalMulta, string>;
   normas!: Table<LocalNorma, string>;
   tareas_guardadas!: Table<LocalTareaGuardada, string>;
@@ -298,6 +302,10 @@ class LocalDb extends Dexie {
 
     this.version(25).stores({
       liga_eventos: "id, acta, equipo",
+    });
+
+    this.version(26).stores({
+      planificacion_dias: "id, fecha",
     });
   }
 }

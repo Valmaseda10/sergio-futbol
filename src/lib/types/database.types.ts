@@ -1086,6 +1086,28 @@ export interface Database {
         Update: Partial<Database["public"]["Tables"]["notas"]["Insert"]>;
         Relationships: [];
       };
+      planificacion_dias: {
+        Row: {
+          id: string;
+          fecha: string;
+          entrena: boolean;
+          hora: string | null;
+          nota: string | null;
+          ausentes: string[];
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          fecha: string;
+          entrena?: boolean;
+          hora?: string | null;
+          nota?: string | null;
+          ausentes?: string[];
+          created_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["planificacion_dias"]["Insert"]>;
+        Relationships: [];
+      };
       multas: {
         Row: {
           id: string;
