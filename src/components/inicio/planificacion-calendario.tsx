@@ -384,8 +384,12 @@ export function PlanificacionCalendario() {
                     )}
                   </span>
                   {p?.entrena && (
-                    <span className="text-[10px] font-medium leading-none text-pitch">
-                      {p.hora ? p.hora.slice(0, 5) : "Entreno"}
+                    <span className="flex flex-col text-[9px] font-medium leading-tight text-pitch sm:text-[10px]">
+                      <span>
+                        <span className="sm:hidden">Entren.</span>
+                        <span className="hidden sm:inline">Entrenamiento</span>
+                      </span>
+                      {p.hora && <span>{p.hora.slice(0, 5)}</span>}
                     </span>
                   )}
                   <span className="mt-auto flex items-center gap-1">
@@ -423,7 +427,7 @@ export function PlanificacionCalendario() {
                     <span className="font-medium">{fechaCorta(fecha)}</span>
                     <span className="text-muted-foreground">
                       {p.entrena
-                        ? ` · Entreno${p.hora ? ` ${p.hora.slice(0, 5)}` : ""}`
+                        ? ` · Entrenamiento${p.hora ? ` ${p.hora.slice(0, 5)}` : ""}`
                         : " · Sin entreno"}
                     </span>
                     {nombres.length > 0 && (
