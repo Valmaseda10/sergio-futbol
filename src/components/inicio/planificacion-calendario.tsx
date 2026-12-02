@@ -134,7 +134,7 @@ function DiaEditor({
         </DialogDescription>
       </DialogHeader>
 
-      <div className="max-h-[60vh] space-y-4 overflow-y-auto pr-1">
+      <div className="max-h-[60vh] space-y-4 overflow-x-hidden overflow-y-auto pr-1">
         {partidosDelDia.length > 0 && (
           <div className="space-y-1">
             {partidosDelDia.map((p) => (
