@@ -3,8 +3,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { toast } from "sonner";
-import { CheckCheck, Share2 } from "lucide-react";
+import { CheckCheck, Share2, UserPlus } from "lucide-react";
 import {
+  convocarJugadorInvitadoLocal,
   marcarCapitanPartidoLocal,
   toggleConvocadoLocal,
 } from "@/app/(app)/partidos/local-actions";
@@ -14,6 +15,7 @@ import { capitalizarPrimera } from "@/lib/date";
 import { JugadorAvatar } from "@/components/plantilla/jugador-avatar";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
 interface Jugador {
@@ -23,6 +25,8 @@ interface Jugador {
   alias: string | null;
   dorsal: number | null;
   foto_url: string | null;
+  /** false = invitado: no está en la plantilla activa, solo en este partido. */
+  activo?: boolean;
 }
 
 interface PartidoResumen {
@@ -58,7 +62,7 @@ function construirTextoConvocatoria(
     "",
     ...convocados.map(
       (j, i) =>
-        `${i + 1}. ${j.alias || `${j.nombre} ${j.apellidos}`}${j.dorsal != null ? ` (${j.dorsal})` : ""}`,
+        `${i + 1}. ${j.alias || `${j.nombre} ${j.apellidos}`.trim()}${j.dorsal != null ? ` (${j.dorsal})` : ""}`,
     ),
   ];
   return lineas.join("\n");
@@ -76,6 +80,8 @@ export function ConvocatoriaList({
   const [pendiente, setPendiente] = useState<string | null>(null);
   const [todosPendiente, setTodosPendiente] = useState(false);
   const [fotoUrls, setFotoUrls] = useState<Record<string, string>>({});
+  const [nombreInvitado, setNombreInvitado] = useState("");
+  const [anadiendo, setAnadiendo] = useState(false);
 
   const convocatorias = useLiveQuery(
     () =>
@@ -211,6 +217,19 @@ export function ConvocatoriaList({
     setTodosPendiente(false);
   }
 
+  async function handleAnadirInvitado(e: React.FormEvent) {
+    e.preventDefault();
+    if (!nombreInvitado.trim()) return;
+    setAnadiendo(true);
+    const result = await convocarJugadorInvitadoLocal(partidoId, nombreInvitado);
+    setAnadiendo(false);
+    if ("error" in result) {
+      toast.error(result.error);
+      return;
+    }
+    setNombreInvitado("");
+  }
+
   // Capitán del partido: uno solo, entre los convocados; pulsar al que ya lo es, se lo quita.
   async function handleCapitan(jugadorId: string) {
     await marcarCapitanPartidoLocal(partidoId, capitanId === jugadorId ? null : jugadorId);
@@ -266,6 +285,24 @@ export function ConvocatoriaList({
           </Button>
         </div>
       </div>
+      <form onSubmit={handleAnadirInvitado} className="flex gap-2">
+        <Input
+          value={nombreInvitado}
+          onChange={(e) => setNombreInvitado(e.target.value)}
+          placeholder="Añadir otro jugador (escribe su nombre)..."
+          aria-label="Nombre del jugador a añadir"
+          className="flex-1"
+        />
+        <Button
+          type="submit"
+          size="sm"
+          variant="outline"
+          disabled={anadiendo || !nombreInvitado.trim()}
+        >
+          <UserPlus className="size-4" />
+          Añadir
+        </Button>
+      </form>
       <ul className="divide-y rounded-md border">
         {jugadores.map((j) => {
           const marcado = convocados.has(j.id);
@@ -285,8 +322,11 @@ export function ConvocatoriaList({
                 />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium">
-                    {j.alias || `${j.nombre} ${j.apellidos}`}
+                    {j.alias || `${j.nombre} ${j.apellidos}`.trim()}
                   </span>
+                  {j.activo === false && (
+                    <span className="text-xs text-muted-foreground">Invitado</span>
+                  )}
                   {jugadoresLesionados.has(j.id) && (
                     <span className="text-xs text-destructive">Lesionado</span>
                   )}

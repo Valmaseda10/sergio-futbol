@@ -15,10 +15,17 @@ export default function ConvocatoriaPage() {
     async () => (await localDb.partidos.get(id)) ?? null,
     [id],
   );
+  // Plantilla activa + los invitados que ya están convocados en este partido
+  // (jugadores inactivos añadidos escribiendo su nombre).
   const jugadores = useLiveQuery(
-    () =>
-      localDb.jugadores
-        .filter((j) => j.activo)
+    async () => {
+      const idsConvocados = new Set(
+        (await localDb.convocatorias.where("partido_id").equals(id).toArray()).map(
+          (c) => c.jugador_id,
+        ),
+      );
+      return localDb.jugadores
+        .filter((j) => j.activo || idsConvocados.has(j.id))
         .toArray()
         .then((rows) =>
           rows.sort((a, b) => {
@@ -29,8 +36,9 @@ export default function ConvocatoriaPage() {
             }
             return a.apellidos.localeCompare(b.apellidos);
           }),
-        ),
-    [],
+        );
+    },
+    [id],
     [],
   );
   const jugadoresParaLista = useMemo(

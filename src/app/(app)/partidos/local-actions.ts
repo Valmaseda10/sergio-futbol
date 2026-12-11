@@ -9,6 +9,7 @@ import {
   type LocalConvocatoria,
   type LocalEtiquetaPartido,
   type LocalEventoPartido,
+  type LocalJugador,
   type LocalPartido,
   type LocalValoracionPartido,
 } from "@/lib/db/local-db";
@@ -222,6 +223,63 @@ export async function toggleConvocadoLocal(
   await queueMutation("convocatorias", "insert", id, row);
 
   return { success: true };
+}
+
+/**
+ * Añade a la convocatoria a un jugador que no está en la plantilla (un invitado
+ * de otro equipo, por ejemplo) escribiendo solo su nombre. Se guarda como
+ * jugador inactivo —no sale en Plantilla, entrenamientos ni estadísticas— y se
+ * convoca en este partido, de modo que aparece como uno más en alineación,
+ * cambios y eventos. Si ya existe alguien con ese nombre, se reutiliza.
+ */
+export async function convocarJugadorInvitadoLocal(
+  partidoId: string,
+  nombreEscrito: string,
+): Promise<SimpleResult> {
+  const nombre = nombreEscrito.trim().replace(/\s+/g, " ");
+  if (!nombre) return { error: "Escribe el nombre del jugador" };
+  if (nombre.length > 60) return { error: "El nombre es demasiado largo" };
+
+  const clave = (j: { nombre: string; apellidos: string }) =>
+    `${j.nombre} ${j.apellidos}`.trim().replace(/\s+/g, " ").toLowerCase();
+
+  const todos = await localDb.jugadores.toArray();
+  const existente = todos.find((j) => clave(j) === nombre.toLowerCase());
+
+  let jugadorId: string;
+  if (existente) {
+    jugadorId = existente.id;
+  } else {
+    jugadorId = crypto.randomUUID();
+    const ahora = new Date().toISOString();
+    const row: LocalJugador = {
+      id: jugadorId,
+      nombre,
+      apellidos: "",
+      alias: null,
+      dorsal: null,
+      posicion: null,
+      pierna_dominante: null,
+      fecha_nacimiento: null,
+      foto_url: null,
+      equipo_anterior: null,
+      contacto_padre_nombre: null,
+      contacto_padre_telefono: null,
+      contacto_madre_nombre: null,
+      contacto_madre_telefono: null,
+      contacto_email: null,
+      notas_medicas: null,
+      fecha_alta: ahora.slice(0, 10),
+      activo: false,
+      es_capitan: false,
+      created_at: ahora,
+      updated_at: ahora,
+    };
+    await localDb.jugadores.put(row);
+    await queueMutation("jugadores", "insert", jugadorId, row);
+  }
+
+  return toggleConvocadoLocal(partidoId, jugadorId, true);
 }
 
 export async function guardarAlineacionLocal(
