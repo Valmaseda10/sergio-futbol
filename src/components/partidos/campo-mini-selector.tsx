@@ -47,13 +47,13 @@ function clamp(n: number, min: number, max: number) {
 export function PitchHalfLines() {
   return (
     <>
-      <div className="absolute inset-x-[12%] top-0 h-[42%] border-x border-b border-white/40" />
-      <div className="absolute inset-x-[35%] top-0 h-[18%] border-x border-b border-white/40" />
-      <div className="absolute left-1/2 top-[32%] size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/40" />
+      <div className="absolute inset-x-[20%] top-0 h-[30%] border-x border-b border-white/40" />
+      <div className="absolute inset-x-[37%] top-0 h-[11%] border-x border-b border-white/40" />
+      <div className="absolute left-1/2 top-[21%] size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/40" />
       <div className="absolute inset-x-0 bottom-0 h-px bg-white/40" />
       <div className="absolute left-1/2 bottom-0 size-24 -translate-x-1/2 translate-y-1/2 rounded-full border border-white/40" />
       <div
-        className="absolute inset-x-[45%] top-0 h-[5%] border-x-2 border-t border-white/80"
+        className="absolute inset-x-[44%] top-0 h-[3%] border-x-2 border-t border-white/80"
         style={ESTILO_RED}
       />
       <div className="absolute left-0 top-0 size-3 rounded-br-full border-r border-b border-white/50" />
