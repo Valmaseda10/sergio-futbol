@@ -476,9 +476,7 @@ export function EventosList({
                   <p className="text-xs text-muted-foreground">
                     Se marca solo en el punto de penalti.
                   </p>
-                  <div className="mx-auto w-full max-w-[13rem]">
-                    <CampoMiniDisplay gol={posicionGol} />
-                  </div>
+                  <CampoMiniDisplay gol={posicionGol} />
                 </div>
               ) : usaDoblePunto ? (
                 <div className="space-y-2">
@@ -488,20 +486,16 @@ export function EventosList({
                       ? "Toca primero el origen del centro (C), luego dónde ha sido el gol (G)."
                       : "Toca primero desde dónde se ha sacado la ABP (C), luego dónde ha sido el gol (G)."}
                   </p>
-                  <div className="mx-auto w-full max-w-[13rem]">
-                    <CampoMiniSelectorDoble
-                      centro={posicionCentro}
-                      gol={posicionGol}
-                      onPick={handlePickCentroGol}
-                    />
-                  </div>
+                  <CampoMiniSelectorDoble
+                    centro={posicionCentro}
+                    gol={posicionGol}
+                    onPick={handlePickCentroGol}
+                  />
                 </div>
               ) : (
                 <div className="space-y-2">
                   <Label>¿Desde dónde ha sido? (opcional)</Label>
-                  <div className="mx-auto w-full max-w-[13rem]">
-                    <CampoMiniSelector value={posicionGol} onChange={setPosicionGol} />
-                  </div>
+                  <CampoMiniSelector value={posicionGol} onChange={setPosicionGol} />
                 </div>
               )}
 
