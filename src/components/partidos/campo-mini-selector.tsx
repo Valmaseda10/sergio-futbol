@@ -83,7 +83,7 @@ export function CampoMiniSelector({
     <div
       ref={pitchRef}
       onPointerDown={handlePick}
-      className="relative aspect-[4/3] w-full touch-none overflow-hidden rounded-md bg-pitch"
+      className="relative aspect-square w-full touch-none overflow-hidden rounded-md bg-pitch"
     >
       <PitchHalfLines />
       {value && (
@@ -294,7 +294,7 @@ export function CampoMiniSelectorDoble({
     <div
       ref={pitchRef}
       onPointerDown={handlePick}
-      className="relative aspect-[4/3] w-full touch-none overflow-hidden rounded-md bg-pitch"
+      className="relative aspect-square w-full touch-none overflow-hidden rounded-md bg-pitch"
     >
       <PitchHalfLines />
       {centro && gol && <LineaConexion centro={centro} gol={gol} />}
@@ -312,7 +312,7 @@ export function CampoMiniDisplay({
   gol?: Posicion | null;
 }) {
   return (
-    <div className="relative aspect-[4/3] w-full overflow-hidden rounded-md bg-pitch">
+    <div className="relative aspect-square w-full overflow-hidden rounded-md bg-pitch">
       <PitchHalfLines />
       {centro && gol && <LineaConexion centro={centro} gol={gol} />}
       {centro && <MarcadorCentro pos={centro} />}
