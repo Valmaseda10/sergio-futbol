@@ -230,6 +230,7 @@ export default function ClasificacionPage() {
                 <tr className="border-b bg-muted/50 text-xs text-muted-foreground">
                   <th className="w-8 p-2 text-right font-medium">#</th>
                   <th className="p-2 text-left font-medium">Equipo</th>
+                  <th className="p-2 text-center font-semibold">Pts</th>
                   <th className="p-2 text-center font-medium">PJ</th>
                   <th className="p-2 text-center font-medium">G</th>
                   <th className="p-2 text-center font-medium">E</th>
@@ -237,7 +238,6 @@ export default function ClasificacionPage() {
                   <th className="hidden p-2 text-center font-medium sm:table-cell">GF</th>
                   <th className="hidden p-2 text-center font-medium sm:table-cell">GC</th>
                   <th className="p-2 text-center font-medium">DG</th>
-                  <th className="p-2 text-center font-semibold">Pts</th>
                   <th className="p-2 text-center font-medium" title="Puntos por partido">PPP</th>
                   <th className="p-2 text-center font-medium" title="Partidos con la portería a cero">P0</th>
                   <th className="hidden p-2 text-center font-medium sm:table-cell">Forma</th>
@@ -260,6 +260,7 @@ export default function ClasificacionPage() {
                     >
                       <td className="p-2 text-right tabular-nums text-muted-foreground">{f.posicion}</td>
                       <td className="p-2">{nombreEquipoVisto(f.equipo)}</td>
+                      <td className="p-2 text-center font-semibold tabular-nums">{f.pts}</td>
                       <td className="p-2 text-center tabular-nums">{f.pj}</td>
                       <td className="p-2 text-center tabular-nums">{f.g}</td>
                       <td className="p-2 text-center tabular-nums">{f.e}</td>
@@ -267,7 +268,6 @@ export default function ClasificacionPage() {
                       <td className="hidden p-2 text-center tabular-nums sm:table-cell">{f.gf}</td>
                       <td className="hidden p-2 text-center tabular-nums sm:table-cell">{f.gc}</td>
                       <td className="p-2 text-center tabular-nums">{f.dg > 0 ? `+${f.dg}` : f.dg}</td>
-                      <td className="p-2 text-center font-semibold tabular-nums">{f.pts}</td>
                       <td className="p-2 text-center tabular-nums">{f.ppp.toFixed(2)}</td>
                       <td className="p-2 text-center tabular-nums">{f.cs}</td>
                       <td className="hidden p-2 sm:table-cell">
